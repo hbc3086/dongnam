@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>여러 모달 팝업 시스템</title>
+    <style>
+        * {margin:0;padding:0;box-sizing:border-box;}
+        body {
+            font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background:#f5f5f5;min-height:100vh;padding:20px;
+        }
+        .container {max-width:1200px;margin:0 auto;text-align:center;}
+        h1 {color:#333;margin-bottom:30px;font-size:2.5rem;font-weight:600;}
+        .button-grid {
+            display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+            gap:20px;margin-bottom:30px;
+        }
+        .modal-trigger {
+            padding:12px 24px;font-size:16px;color:#333;background:white;
+            border:1px solid #ddd;border-radius:6px;cursor:pointer;
+            transition:all 0.2s ease;box-shadow:0 2px 4px rgba(0,0,0,0.1);
+        }
+        .modal-trigger:hover {
+            background:#f8f9fa;border-color:#aaa;
+            box-shadow:0 2px 8px rgba(0,0,0,0.15);
+        }
+        .modal-overlay {
+            position:fixed;top:0;left:0;width:100%;height:100%;
+            background:rgba(0,0,0,0.1);pointer-events:none;z-index:1000;
+        }
+        .modal {
+            position:fixed;width:400px;max-width:90vw;background:white;
+            border:1px solid #ddd;border-radius:8px;
+            box-shadow:0 4px 12px rgba(0,0,0,0.15);
+            opacity:0;transform:scale(0.9);transition:all 0.2s ease;
+            pointer-events:none;z-index:1001;
+        }
+        .modal.active {opacity:1;transform:scale(1);pointer-events:all;}
+        .modal-header {
+            padding:20px 25px 15px;border-bottom:1px solid #eee;position:relative;
+        }
+        .modal-title {font-size:20px;font-weight:600;color:#333;margin:0;}
+        .modal-close {
+            position:absolute;top:15px;right:15px;background:#f8f9fa;color:#666;
+            border:1px solid #ddd;width:30px;height:30px;border-radius:4px;
+            cursor:pointer;font-size:16px;transition:all 0.2s ease;
+            display:flex;align-items:center;justify-content:center;
+        }
+        .modal-close:hover {background:#e9ecef;color:#333;}
+        .modal-body {padding:25px 30px 30px;line-height:1.6;color:#555;}
+        .modal-body h3 {color:#333;margin-bottom:15px;font-size:18px;}
+        .modal-body p {margin-bottom:15px;}
+        .clear-all {
+            padding:10px 20px;background:#6c757d;color:white;border:none;
+            border-radius:4px;cursor:pointer;font-size:14px;margin-top:20px;
+            transition:background-color 0.2s ease;
+        }
+        .clear-all:hover {background:#5a6268;}
+        @media (max-width:768px) {
+            .modal {width:350px;}
+            .button-grid {grid-template-columns:1fr;}
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>팝업 테스트</h1>
+        <div class="button-grid">
+            <button class="modal-trigger" onclick="openModal('modal1')">팝업1</button>
+            <button class="modal-trigger" onclick="openModal('modal2')">팝업2</button>
+            <button class="modal-trigger" onclick="openModal('modal3')">팝업3</button>
+            <button class="modal-trigger" onclick="openModal('modal4')">팝업4</button>
+            <button class="modal-trigger" onclick="openModal('modal5')">팝업5</button>
+        </div>
+        <button class="clear-all" onclick="closeAllModals()">모든 창 닫기</button>
+    </div>
+    <div class="modal-overlay"></div>
+
+    <!-- 모달 -->
+    <div id="modal1" class="modal">
+        <div class="modal-header">
+            <h2 class="modal-title">팝업1</h2>
+            <button class="modal-close" onclick="closeModal('modal1')">&times;</button>
+        </div>
+        <div class="modal-body"><h3>테스트</h3><p>테스트</p></div>
+    </div>
+    <div id="modal2" class="modal">
+        <div class="modal-header">
+            <h2 class="modal-title">팝업2</h2>
+            <button class="modal-close" onclick="closeModal('modal2')">&times;</button>
+        </div>
+        <div class="modal-body"><h3>테스트</h3><p>테스트</p></div>
+    </div>
+    <div id="modal3" class="modal">
+        <div class="modal-header">
+            <h2 class="modal-title">팝업3</h2>
+            <button class="modal-close" onclick="closeModal('modal3')">&times;</button>
+        </div>
+        <div class="modal-body"><h3>테스트</h3><p>테스트</p></div>
+    </div>
+    <div id="modal4" class="modal">
+        <div class="modal-header">
+            <h2 class="modal-title">팝업4</h2>
+            <button class="modal-close" onclick="closeModal('modal4')">&times;</button>
+        </div>
+        <div class="modal-body"><h3>테스트</h3><p>테스트</p></div>
+    </div>
+    <div id="modal5" class="modal">
+        <div class="modal-header">
+            <h2 class="modal-title">팝업5</h2>
+            <button class="modal-close" onclick="closeModal('modal5')">&times;</button>
+        </div>
+        <div class="modal-body"><h3>테스트</h3><p>테스트</p></div>
+    </div>
+
+    <script>
+let openModals = new Set();
+let totalOpenCount = 0;
+let maxSimultaneous = 0;
+let modalPositions = {};
+let currentZIndex = 1001; // 시작 z-index (모달 초기값보다 크게)
+
+const fixedPositions = {
+    modal1: { left: 100, top: 500 },
+    modal2: { left: 300, top: 500 },
+    modal3: { left: 500, top: 500 },
+    modal4: { left: 700, top: 500 },
+    modal5: { left: 900, top: 500 }
+};
+
+function openModal(modalId) {
+    const modal = document.getElementById(modalId);
+    if (!modal) return;
+
+    // 위치 지정
+    const position = fixedPositions[modalId] || { left: 100, top: 100 };
+    modal.style.left = position.left + 'px';
+    modal.style.top = position.top + 'px';
+
+    // 맨 위로 올리기
+    currentZIndex++;
+    modal.style.zIndex = currentZIndex;
+
+    openModals.add(modalId);
+    totalOpenCount++;
+    if (openModals.size > maxSimultaneous) {
+        maxSimultaneous = openModals.size;
+    }
+
+    modal.classList.add('active');
+    makeDraggable(modal);
+}
+
+function closeModal(modalId) {
+    const modal = document.getElementById(modalId);
+    if (!modal) return;
+    modal.classList.remove('active');
+    openModals.delete(modalId);
+}
+
+function closeAllModals() {
+    openModals.forEach(modalId => {
+        document.getElementById(modalId).classList.remove('active');
+    });
+    openModals.clear();
+}
+
+function makeDraggable(modal) {
+    const header = modal.querySelector('.modal-header');
+    let isDragging = false;
+    let initialX, initialY;
+
+    header.style.cursor = 'move';
+
+    header.addEventListener('mousedown', dragStart);
+    document.addEventListener('mousemove', drag);
+    document.addEventListener('mouseup', dragEnd);
+
+    function dragStart(e) {
+        if (e.target.classList.contains('modal-close')) return;
+        isDragging = true;
+        initialX = e.clientX - modal.offsetLeft;
+        initialY = e.clientY - modal.offsetTop;
+
+        // 드래그할 때도 맨 위로 올리기
+        currentZIndex++;
+        modal.style.zIndex = currentZIndex;
+    }
+    function drag(e) {
+        if (!isDragging) return;
+        modal.style.left = (e.clientX - initialX) + 'px';
+        modal.style.top = (e.clientY - initialY) + 'px';
+    }
+    function dragEnd() { isDragging = false; }
+}
+
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') closeAllModals();
+});
+    </script>
+</body>
+</html>
